@@ -537,7 +537,14 @@ service cloud.firestore {
     }
 
     match /creations/{creationId} {
-      allow read: if resource.data.get('moderationWithheld', false) == false || isModerator() || isOwner(resource.data.userId);
+      // New IDs have no resource yet. Creation transactions and safe status
+      // checks must be able to observe absence. Existing held content and
+      // collection query permissions keep their current restrictions.
+      allow get: if !exists(/databases/$(database)/documents/creations/$(creationId));
+      allow get: if resource.data.get('moderationWithheld', false) == false || isModerator() || isOwner(resource.data.userId);
+      // Query authorization must constrain the actual field, not its default:
+      // Map.get(..., false) otherwise admits unfiltered queries with held data.
+      allow list: if resource.data.moderationWithheld == false || isModerator() || isOwner(resource.data.userId);
       allow create: if accountCanWrite() && (isLoggedIn() &&
           request.resource.data.userId == request.auth.uid &&
           isValidCreationCreate(request.resource.data));
@@ -738,8 +745,8 @@ service cloud.firestore {
       // fan-out; the owner writes prefs/pushTokens/mark-read/clear.
       match /meta/{docId} {
         allow read: if isOwner(userId) || isAdmin();
-        allow create: if accountCanWrite() && ((isOwner(userId) || isAdmin()) && !request.resource.data.keys().hasAny(['deliveries']));
-        allow update: if accountCanWrite() && ((isOwner(userId) || isAdmin()) && request.resource.data.get('deliveries', {}) == resource.data.get('deliveries', {}));
+        allow create: if accountCanWrite() && ((isOwner(userId) || isAdmin()) && !request.resource.data.keys().hasAny(['deliveries', 'nativePushDevices', 'nativePushEnrollmentRate']));
+        allow update: if accountCanWrite() && ((isOwner(userId) || isAdmin()) && request.resource.data.get('deliveries', {}) == resource.data.get('deliveries', {}) && request.resource.data.get('nativePushDevices', {}) == resource.data.get('nativePushDevices', {}) && request.resource.data.get('nativePushEnrollmentRate', {}) == resource.data.get('nativePushEnrollmentRate', {}));
         allow delete: if accountCanWrite() && (docId != 'inbox' && (isOwner(userId) || isAdmin()));
       }
       match /following/{creationId} {
@@ -792,16 +799,19 @@ service cloud.firestore {
       allow write: if accountCanWrite() && (false);
     }
 
+    // Old reservations can contain private email addresses. Availability and
+    // password sign-in go through the same callable endpoints on every client.
     match /usernames/{username} {
-      allow read: if true;
-      // Bindet die Reservierung an die eigene Konto-E-Mail (verhindert
-      // Squatting mit fremden/erfundenen E-Mails). Registrierung ist nur
-      // per E-Mail/Passwort möglich, token.email ist also immer gesetzt.
-      allow create: if accountCanWrite() && (isLoggedIn() &&
-          request.resource.data.keys().hasOnly(['email']) &&
-          request.resource.data.email == request.auth.token.email.lower());
+      allow get: if isLoggedIn() && resource.data.keys().hasOnly(['uid']) &&
+        resource.data.uid == request.auth.uid;
+      allow create: if accountCanWrite() &&
+        request.resource.data.keys().hasOnly(['uid']) &&
+        request.resource.data.uid == request.auth.uid &&
+        !exists(/databases/$(database)/documents/profiles/$(request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.username_lowercase == username &&
+        getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.username.lower() == username;
     }
-    
+
     // Per-creation followers (creationFollowers/{creationId}/followers/{uid}) —
     // drives "notify me when this creation updates". Each user manages only their
     // own follow doc; server fan-out reads these with admin (bypasses rules).
@@ -879,6 +889,13 @@ service cloud.firestore {
       let collaborationPath = /databases/$(database)/documents/collaborations/$(collaborationId);
       return isLoggedIn() &&
         get(collaborationPath).data.get('ownerId', '') == request.auth.uid;
+    }
+    // Match the existing Web task editor: viewers can read but cannot
+    // create or complete tasks, including after a live role downgrade.
+    function isCollaborationTaskEditor(collaborationId) {
+      let memberPath = /databases/$(database)/documents/collaborations/$(collaborationId)/members/$(request.auth.uid);
+      return isLoggedIn() && (isCollaborationOwner(collaborationId) ||
+        (exists(memberPath) && get(memberPath).data.get('role', 'viewer') in ['owner', 'editor']));
     }
     function isCollaborationActive(collaborationId) {
       return get(/databases/$(database)/documents/collaborations/$(collaborationId))
@@ -980,9 +997,9 @@ service cloud.firestore {
       match /todos/{todoId} {
         allow read: if isCollaborationMember(collaborationId) || isModerator();
         allow create: if accountCanWrite() && (request.resource.data.createdBy == request.auth.uid && acceptableContent(request.resource.data) && isCollaborationActive(collaborationId) &&
-          (isCollaborationMember(collaborationId) || isModerator()));
+          (isCollaborationTaskEditor(collaborationId) || isModerator()));
         allow update: if accountCanWrite() && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['createdBy','createdByUsername','createdAt']) && acceptableContent(request.resource.data) && isCollaborationActive(collaborationId) &&
-          (isCollaborationMember(collaborationId) || isModerator()));
+          (isCollaborationTaskEditor(collaborationId) || isModerator()));
         allow delete: if accountCanWrite() && (isCollaborationActive(collaborationId) && (
           isCollaborationOwnerOrMod(collaborationId) ||
           (isLoggedIn() && resource.data.createdBy == request.auth.uid) ||

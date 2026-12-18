@@ -1,3 +1,4 @@
+import CheckedVideoFrame from '../ui/CheckedVideoFrame';
 import React from 'react';
 import Icon from '../ui/Icon';
 import { ICONS } from '../../utils/helpers';
@@ -14,7 +15,7 @@ const RickRollModal = ({ onClose }) => {
                 </div>
                 <p className="mb-4 text-gray-700">Nice try, but you have no power here!</p>
                 <div className="aspect-video">
-                    <iframe 
+                    <CheckedVideoFrame
                         width="100%" 
                         height="100%" 
                         src="https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1" 
@@ -22,7 +23,7 @@ const RickRollModal = ({ onClose }) => {
                         frameBorder="0" 
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" 
                         allowFullScreen
-                    ></iframe>
+                    ></CheckedVideoFrame>
                 </div>
                 <button 
                     onClick={onClose} 

@@ -1,3 +1,4 @@
+import CheckedVideoFrame from '../ui/CheckedVideoFrame';
 import ContentReportButton from '../ui/ContentReportButton';
 import {useUserBlocks} from '../../contexts/BlockingContext';
 import UserBlockButton from '../ui/UserBlockButton';
@@ -605,9 +606,9 @@ const CreationDetail = ({ user, userProfile, setModalMessage, setConfirmation, s
                     <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden">
                         <div className="bg-black flex justify-center items-center aspect-video relative group">
                             {activeMedia?.type === 'live' && getLiveEmbedUrl(activeMedia) ? (
-                                <iframe src={getLiveEmbedUrl(activeMedia)} title={`${LIVE_PLATFORMS[activeMedia.platform]?.label || 'Stream'} live stream`} frameBorder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen className="w-full h-full"></iframe>
+                                <CheckedVideoFrame src={getLiveEmbedUrl(activeMedia)} title={`${LIVE_PLATFORMS[activeMedia.platform]?.label || 'Stream'} live stream`} frameBorder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen className="w-full h-full"></CheckedVideoFrame>
                             ) : activeMedia && isYoutube(activeMedia.url) ? (
-                                <iframe src={getYoutubeEmbedUrl(activeMedia.url)} title="YouTube video player" frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="w-full h-full"></iframe>
+                                <CheckedVideoFrame src={getYoutubeEmbedUrl(activeMedia.url)} title="YouTube video player" frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="w-full h-full"></CheckedVideoFrame>
                             ) : (
                                 <img src={activeMedia?.url} alt="Creation preview" className="max-h-[60vh] object-contain" onError={(e) => { e.target.onerror = null; e.target.src='https://placehold.co/800x450/333333/ffffff?text=Not+found'; }}/>
                             )}

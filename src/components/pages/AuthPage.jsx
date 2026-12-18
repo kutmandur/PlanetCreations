@@ -2,9 +2,10 @@ import LimitedTextField from '../ui/LimitedTextField';
 import { TEXT_LIMITS, textLengthError } from '../../utils/textLimits';
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, setPersistence, browserSessionPersistence, browserLocalPersistence, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
-import { doc, writeBatch, getDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, authPersistenceReady, db } from '../../firebase/config';
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithCustomToken, setPersistence, browserSessionPersistence, browserLocalPersistence, sendEmailVerification, sendPasswordResetEmail } from 'firebase/auth';
+import { doc, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+import { app, auth, authPersistenceReady, db } from '../../firebase/config';
 import {
     isFirebaseAppCheckAuthError,
     runFirebaseAuthWithAppCheckRecovery,
@@ -28,7 +29,7 @@ const AuthPage = ({ setModalMessage, activeTab, blacklist }) => {
 
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-    // Nach dem Login zur ursprünglich angeforderten Seite zurück (z. B. Collaboration-Join)
+    // Nach dem Login zur ursprÃ¼nglich angeforderten Seite zurÃ¼ck (z. B. Collaboration-Join)
     const redirectTo = searchParams.get('redirect') || '/';
 
     const showAuthError = (error) => {
@@ -86,26 +87,13 @@ const AuthPage = ({ setModalMessage, activeTab, blacklist }) => {
             await waitForElectronAppCheck();
 
             if (authAction === 'login') {
-                let finalEmail = emailOrUsername.trim();
-                
-                if (!finalEmail.includes('@')) {
-                    const usernameLower = finalEmail.toLowerCase();
-                    const usernameRef = doc(db, 'usernames', usernameLower);
-                    const usernameSnap = await getDoc(usernameRef);
-
-                    if (usernameSnap.exists()) {
-                        const foundEmail = usernameSnap.data().email;
-                        if (foundEmail) {
-                            finalEmail = foundEmail;
-                        } else {
-                            throw new Error("An error occurred with this username. Please try logging in with your email address.");
-                        }
-                    } else {
-                        throw new Error("User not found. Please check your username or email.");
-                    }
-                }
-                await runFirebaseAuthWithAppCheckRecovery(() =>
-                    signInWithEmailAndPassword(auth, finalEmail, password));
+                const identifier = emailOrUsername.trim();
+                await runFirebaseAuthWithAppCheckRecovery(async () => {
+                    if (identifier.includes('@')) return signInWithEmailAndPassword(auth, identifier, password);
+                    const login = httpsCallable(getFunctions(app), 'signInWithUsername');
+                    const { data } = await login({ username: identifier.toLowerCase(), password });
+                    return signInWithCustomToken(auth, data.token);
+                });
                 navigate(redirectTo);
 
             } else { // Registration logic
@@ -135,8 +123,9 @@ const AuthPage = ({ setModalMessage, activeTab, blacklist }) => {
 
                 const usernameLower = finalUsername.toLowerCase();
                 const usernameRef = doc(db, 'usernames', usernameLower);
-                const usernameSnap = await getDoc(usernameRef);
-                if (usernameSnap.exists()) {
+                const check = httpsCallable(getFunctions(app), 'checkUsernameAvailability');
+                const { data: reservation } = await check({ username: usernameLower });
+                if (reservation.available !== true) {
                     throw new Error("This username is already taken. Please choose another one.");
                 }
 
@@ -173,7 +162,7 @@ const AuthPage = ({ setModalMessage, activeTab, blacklist }) => {
                     needsProfileSetup: true, // triggers the first-login profile setup wizard
                 });
 
-                batch.set(usernameRef, { email: email.toLowerCase() });
+                batch.set(usernameRef, { uid: user.uid });
 
                 await batch.commit();
                 navigate('/');

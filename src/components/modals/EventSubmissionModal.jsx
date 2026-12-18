@@ -1,3 +1,4 @@
+import { COMMUNITY_EVENT_NOTICE } from '../../content/legalContent';
 import LimitedTextField from '../ui/LimitedTextField';
 import { TEXT_LIMITS, textLengthError } from '../../utils/textLimits';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -89,6 +90,7 @@ const SubmissionForm = ({ creation, event, onConfirm, community, blacklist = [] 
                     </div>
                 </div>
             )}
+            <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">{COMMUNITY_EVENT_NOTICE}</p>
             {event.rules?.length > 0 && (
                 <div className="mb-4">
                     <h4 className="font-bold mb-2">Confirm Rules</h4>

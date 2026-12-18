@@ -1,0 +1,17 @@
+'use strict';
+const {test,before,after,beforeEach}=require('node:test');
+const {readFileSync}=require('node:fs');
+const {initializeTestEnvironment,assertSucceeds,assertFails}=require('@firebase/rules-unit-testing');
+const {doc,setDoc,updateDoc,deleteDoc,serverTimestamp}=require('firebase/firestore');
+if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8080')throw Error('Loopback emulator required');
+let env;
+before(async()=>{env=await initializeTestEnvironment({projectId:'demo-collaboration-task-permissions',firestore:{host:'127.0.0.1',port:8080,rules:readFileSync(process.env.PC_RULES_FILE || require('node:path').join(__dirname, '../firestore.rules'),'utf8')}});});
+after(async()=>{await env?.cleanup();});
+beforeEach(async()=>{await env.clearFirestore();await env.withSecurityRulesDisabled(async c=>{const db=c.firestore();for(const uid of ['owner','editor','viewer','outsider']){await setDoc(doc(db,'users',uid),{role:'user'});await setDoc(doc(db,'profiles',uid),{username:uid});}await setDoc(doc(db,'collaborations/project'),{ownerId:'owner',status:'active',memberIds:['owner','editor','viewer']});for(const role of ['owner','editor','viewer'])await setDoc(doc(db,`collaborations/project/members/${role}`),{role});await setDoc(doc(db,'collaborations/project/todos/task'),{text:'Existing task',createdBy:'editor',createdByUsername:'editor',createdAt:new Date(),completed:false});});});
+const dbFor=uid=>env.authenticatedContext(uid).firestore();
+const task=uid=>({text:'New task',createdBy:uid,createdByUsername:uid,createdAt:serverTimestamp(),completed:false});
+test('active owner and editor can create and complete tasks',async()=>{for(const uid of ['owner','editor']){const db=dbFor(uid);await assertSucceeds(setDoc(doc(db,`collaborations/project/todos/new-${uid}`),task(uid)));await assertSucceeds(updateDoc(doc(db,'collaborations/project/todos/task'),{completed:true}));}});
+test('viewer, nonmember and guest cannot create or change tasks',async()=>{for(const uid of ['viewer','outsider']){const db=dbFor(uid);await assertFails(setDoc(doc(db,`collaborations/project/todos/forged-${uid}`),task(uid)));await assertFails(updateDoc(doc(db,'collaborations/project/todos/task'),{completed:true}));}await assertFails(updateDoc(doc(env.unauthenticatedContext().firestore(),'collaborations/project/todos/task'),{completed:true}));});
+test('downgrading an editor revokes task writes immediately',async()=>{const db=dbFor('editor');await assertSucceeds(updateDoc(doc(db,'collaborations/project/todos/task'),{completed:true}));await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),'collaborations/project/members/editor'),{role:'viewer'}));await assertFails(updateDoc(doc(db,'collaborations/project/todos/task'),{completed:false}));await assertFails(setDoc(doc(db,'collaborations/project/todos/after-downgrade'),task('editor')));});
+test('completed collaborations reject owner and editor task writes',async()=>{await env.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),'collaborations/project'),{status:'completed'}));for(const uid of ['owner','editor']){const db=dbFor(uid);await assertFails(updateDoc(doc(db,'collaborations/project/todos/task'),{completed:true}));await assertFails(setDoc(doc(db,`collaborations/project/todos/closed-${uid}`),task(uid)));}});
+test('existing task deletion remains limited to owner or original author',async()=>{await assertFails(deleteDoc(doc(dbFor('viewer'),'collaborations/project/todos/task')));await assertSucceeds(deleteDoc(doc(dbFor('editor'),'collaborations/project/todos/task')));});

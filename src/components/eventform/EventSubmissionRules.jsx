@@ -1,3 +1,4 @@
+import { COMMUNITY_EVENT_NOTICE } from '../../content/legalContent';
 import React from 'react';
 
 const EventSubmissionRules = ({
@@ -12,6 +13,7 @@ const EventSubmissionRules = ({
     return (
         <div>
             <label className="block text-gray-700 font-bold mb-2">Submission & Voting Rules</label>
+            <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">{COMMUNITY_EVENT_NOTICE}</p>
             <div className="space-y-4 bg-gray-100 p-4 rounded-lg">
                 <div className="flex items-center justify-between"><span className="text-gray-600">Allow multiple submissions per user?</span><div className="relative w-14 h-8 flex items-center rounded-full cursor-pointer p-1" onClick={() => setAllowMultipleSubmissions(!allowMultipleSubmissions)} style={{ backgroundColor: allowMultipleSubmissions ? '#34D399' : '#D1D5DB' }}><div className={`absolute bg-white w-6 h-6 rounded-full shadow-md transform transition-transform duration-300 ${allowMultipleSubmissions ? 'translate-x-6' : 'translate-x-0'}`}></div></div></div>
                 {allowMultipleSubmissions && (<div className="pl-6"><label className="block text-sm font-semibold text-gray-600 mb-1">Max submissions per user:</label><input type="number" value={submissionLimit} onChange={(e) => setSubmissionLimit(e.target.value)} min="2" className="w-full p-2 border rounded-lg" /></div>)}

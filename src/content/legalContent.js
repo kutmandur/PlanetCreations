@@ -2,7 +2,7 @@ export const MINIMUM_AGE_NOTICE = `Minimum age: You must be at least 16 years ol
 
 export const PRIVACY_POLICY = `Privacy Policy
 
-Effective date: 13 October 2026
+Effective date: 14 December 2026
 
 PlanetCreations is a free, independent fan project. It is not affiliated with or endorsed by Frontier Developments plc. The person responsible for the service is identified in the Legal Notice / Impressum.
 
@@ -15,6 +15,16 @@ Community content: Creations, descriptions, images, videos, comments, communitie
 Desktop client information: The client creates a random client identifier and a user-editable device display name so that queued actions can be delivered to the correct computer. Technical information such as client version, platform and error details may be processed when needed to provide or troubleshoot the service.
 
 Notifications and personalization: Notification preferences and push tokens are stored when you enable notifications. Recommendation interests are processed only after your opt-in and can be disabled in Settings.
+
+Mobile app: Your profile can include a country and social contact details that are visible to others. An optional Discord contact can also be provided in a creator application. The app does not use GPS to fill in your country. When signing in by username, a PlanetCreations Cloud Function checks your credentials through Firebase Authentication. The function does not store your password. Rate limits use hashed network and username identifiers to limit abuse.
+
+The iOS app uses Apple App Attest and Firebase App Check to verify app requests. If you enable system notifications, Firebase Cloud Messaging and Apple Push Notification service process device tokens for delivery. You can disable notifications in Settings. The QR scanner processes camera frames on your device. Only a supported code's identifier is needed to look up the requested content. A photo chosen for the device theme stays on the device. Images you submit for publication are shared with the service.
+
+The PlanetCreations app for iPhone and iPad is available only to people aged 18 or older, including guests. This additional requirement applies even if you already have a PlanetCreations account. To check access, the app asks Apple to share your age range. Where Apple requires age range sharing, the app also requires a confirmed age declaration. If you decline or the app cannot establish eligibility, access stays locked. The app checks again when you return from the background. It evaluates the response on your device without receiving your birth date, saving the response to disk or sending it to PlanetCreations servers.
+
+PlanetCreations uses YouTube API Services. Before an embedded player loads, our server checks the video ID with YouTube. To avoid repeated requests, we store a hash of the video ID with an expiry time for seven days when embedding is denied or one hour when the status is unclear. These entries contain no viewer identifier. Expired entries are ignored and automatically removed. YouTube can deliver video content and ads, receive IP, device and playback data, and use cookies or similar technologies. See the Google Privacy Policy at https://policies.google.com/privacy. You may skip embedded playback and contact us through the Legal Notice with any questions.
+
+Loading a preview image can send your IP address and the requested image identifier to its host, including YouTube. If you choose to open a video, the video provider may process connection, device and playback information under its own privacy policy.
 
 2. Local files and credentials
 
@@ -56,9 +66,11 @@ You must be at least 16 years old to create an account, submit content or use ac
 
 Privacy requests can be made using the contact information in the Impressum / Legal Notice. This policy may be updated when features or providers change. The effective date above identifies the current version.`;
 
+export const COMMUNITY_EVENT_NOTICE = 'The hosting community organizes this event. Prizes and sweepstakes are prohibited. Apple does not sponsor or participate in this event.';
+
 export const COMMUNITY_GUIDELINES = `Community Content Guidelines
 
-Effective date: 23 August 2026
+Effective date: 14 December 2026
 
 PlanetCreations is a community for sharing creations and related content for supported park- and zoo-building games. These guidelines apply to creations, files, images, videos, comments, profiles, communities, events, collaborations and other user-generated content.
 
@@ -76,6 +88,8 @@ Titles, descriptions, tags, screenshots and file contents must accurately repres
 
 Published content must relate to the selected supported game and its creations or community activities. Unrelated uploads and advertising are not allowed. A game reference does not make prohibited or harmful material acceptable. PlanetCreations does not offer a separate adult-content area.
 
+Individual communities organize their own events. Prizes and sweepstakes are prohibited.
+
 4. Reports and moderation
 
 Use the in-product Report action when content or a user may violate these guidelines. Reports are reviewed by PlanetCreations moderators. Depending on severity and history, action may include hiding or removing content, restricting features, warnings, strikes, suspension or account termination. PlanetCreations may preserve limited records needed for abuse prevention and appeals.
@@ -90,7 +104,7 @@ If you believe moderation action was incorrect, contact PlanetCreations with the
 
 export const TERMS_OF_SERVICE_FALLBACK = `TERMS OF SERVICE
 
-Last updated: 13 October 2026
+Last updated: 14 December 2026
 
 1. About PlanetCreations
 
@@ -98,15 +112,17 @@ PlanetCreations ("PlanetCreations", the "Service") is a privately operated, non-
 
 PlanetCreations is not affiliated with, sponsored by, or endorsed by Frontier Developments plc. Planet Coaster, Planet Coaster 2, Planet Zoo, Planet Zoo 2, Frontier and related names, logos, game assets and trademarks belong to their respective owners.
 
-These Terms govern the hosted website, community features and PlanetCreations desktop client. Any licence published with the source code applies only to the material covered by that licence. It does not automatically apply to the hosted Service, PlanetCreations names or logos, third-party material, or content submitted by users.
+These Terms govern the hosted website, community features, the PlanetCreations desktop client and the app for iPhone and iPad. Any licence published with the source code applies only to the material covered by that licence. It does not automatically apply to the hosted Service, PlanetCreations names or logos, third-party material, or content submitted by users.
 
 By creating an account or using an account-based feature, you agree to these Terms. You must be at least 16 years old to create an account, submit content or use account-based features. Registration by anyone under 16 is not permitted, including with parental or guardian permission. If applicable law requires a higher minimum age, that higher age applies. If you meet the minimum age but still require parental or guardian permission to agree to these Terms under applicable law, you must obtain that permission.
+
+The PlanetCreations app for iPhone and iPad is available only to people aged 18 or older, including guests. This additional requirement applies even if you already have a PlanetCreations account.
 
 2. Accounts
 
 You must provide accurate account information, keep your login credentials secure and notify the Operator if you believe your account has been compromised. You are responsible for activity performed through your account unless it resulted from circumstances outside your reasonable control.
 
-Firebase Authentication, a service provided by Google, handles email and password authentication. PlanetCreations does not receive your plain-text password.
+Firebase Authentication, a service provided by Google, verifies sign-in credentials. If you sign in with a username, a PlanetCreations cloud function temporarily processes your password to authenticate you with Firebase. The function does not store your password.
 
 Usernames and other public profile information may be visible worldwide. Do not publish personal information that you do not want to be public.
 
@@ -166,6 +182,8 @@ Rights and permissions for previously shared packages continue to apply. Recipie
 
 Community owners and authorised community ranks may manage membership, invitations, applications, roles, events and community content according to their configured permissions. They must use those functions fairly and only for their intended purpose.
 
+Each hosting community independently organizes its creative events. The community sets and communicates its rules, manages entries and is responsible for how results are determined and announced. PlanetCreations provides tools for submissions, voting and rankings and enforces the Community Guidelines. Prizes, prize draws and sweepstakes are prohibited. Apple does not sponsor, organize or participate in these events.
+
 The Operator may investigate reports and may remove or restrict content, revoke invitations, limit functions, issue warnings, suspend accounts or terminate accounts where reasonably necessary to enforce these Terms, protect users or the Service, or comply with law. There is no obligation to proactively monitor every item of User Content.
 
 If you believe that a creation is illegal, violates these Terms or infringes your rights, you can use the Report feature available on each creation page. Describe the issue as precisely as possible. The report is associated with the relevant creation and your signed-in account so that it can be reviewed by authorised moderators.
@@ -185,6 +203,8 @@ Do not rely on PlanetCreations as the sole location of important information or 
 8. Third-party services
 
 The Service relies on third-party infrastructure and integrations, including Google Firebase, Cloudflare R2, GitHub, Discord and user-selected external media hosts. Their services may be unavailable, changed or governed by additional terms. PlanetCreations is not responsible for a third-party service beyond the extent required by applicable law.
+
+PlanetCreations uses YouTube API Services. By using the YouTube features of PlanetCreations, you agree to be bound by the YouTube Terms of Service at https://www.youtube.com/t/terms.
 
 9. Data and privacy summary
 

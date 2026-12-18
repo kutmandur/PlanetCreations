@@ -1,3 +1,5 @@
+import CheckedVideoFrame from '../ui/CheckedVideoFrame';
+import { COMMUNITY_EVENT_NOTICE } from '../../content/legalContent';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { doc, onSnapshot, getDoc, collection, query, where, getDocs, writeBatch, serverTimestamp, collectionGroup, runTransaction } from 'firebase/firestore';
@@ -379,7 +381,7 @@ const EventDetailPage = ({ user, userProfile, setModalMessage, setConfirmation, 
                             <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden">
                                 <div className="bg-black flex justify-center items-center aspect-video relative group">
                                     {activeMedia && isYoutube(activeMedia) ? (
-                                        <iframe src={getYoutubeEmbedUrl(activeMedia)} title="YouTube video player" frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="w-full h-full"></iframe>
+                                        <CheckedVideoFrame src={getYoutubeEmbedUrl(activeMedia)} title="YouTube video player" frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="w-full h-full"></CheckedVideoFrame>
                                     ) : (
                                         <img src={activeMedia} alt="Event preview" className="max-h-[60vh] object-contain" />
                                     )}
@@ -402,6 +404,7 @@ const EventDetailPage = ({ user, userProfile, setModalMessage, setConfirmation, 
                     )}
                     <div className={`w-full ${mediaItems.length > 0 ? 'md:w-1/3' : 'md:w-full'} text-center`}>
                         <h2 className="text-2xl font-bold mb-4 border-b pb-2">Rules</h2>
+                        <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">{COMMUNITY_EVENT_NOTICE}</p>
                         <ul className="text-gray-700 dark:text-gray-200 whitespace-pre-wrap text-left list-disc list-inside space-y-2">
                             {event.rules?.map(rule => (<li key={rule.id}>{rule.text}</li>))}
                         </ul>
@@ -436,7 +439,7 @@ const EventDetailPage = ({ user, userProfile, setModalMessage, setConfirmation, 
                                     {liveGroups.filter(g => g.videoUrl).map(g => (
                                         <div key={g.id} className="bg-white dark:bg-gray-800 rounded-lg shadow-md overflow-hidden">
 <div className="aspect-video">
-                                                <iframe src={getYoutubeEmbedUrl(g.videoUrl)} title={g.name} frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="w-full h-full"></iframe>
+                                                <CheckedVideoFrame src={getYoutubeEmbedUrl(g.videoUrl)} title={g.name} frameBorder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen className="w-full h-full"></CheckedVideoFrame>
                                             </div>
                                             <p className="p-3 font-bold text-gray-800 dark:text-gray-100">{g.name}</p>
                                         </div>

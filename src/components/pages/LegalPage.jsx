@@ -57,6 +57,8 @@ const LegalPage = ({ userProfile, docId, title, setModalMessage, fallbackContent
             <h1 className="text-4xl font-bold text-center text-gray-900 dark:text-white mb-8">{title}</h1>
 
             {contact}
+            {docId === 'termsOfService' && <a className="block underline mb-4" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms of Service</a>}
+            {docId === 'privacyPolicy' && <a className="block underline mb-4" href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>}
             {requiredNotice && (
                 <div className="mb-8 rounded-lg border border-blue-300 bg-blue-50 p-4 text-gray-900 dark:border-blue-700 dark:bg-blue-950 dark:text-gray-100">
                     {requiredNotice}

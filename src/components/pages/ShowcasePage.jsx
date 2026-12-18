@@ -1,3 +1,4 @@
+import CheckedVideoFrame from '../ui/CheckedVideoFrame';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
@@ -131,7 +132,7 @@ const ShowcasePage = () => {
             {/* Video */}
             {videoId ? (
                 <div className="max-w-4xl mx-auto mb-10 aspect-video rounded-lg overflow-hidden shadow-lg bg-black">
-                    <iframe
+                    <CheckedVideoFrame
                         src={`https://www.youtube.com/embed/${videoId}`}
                         title={showcase.name || 'Showcase video'}
                         frameBorder="0"

@@ -1,0 +1,14 @@
+'use strict';
+const {test,before,after,beforeEach}=require('node:test'),{readFileSync}=require('node:fs');
+const {initializeTestEnvironment,assertSucceeds,assertFails}=require('@firebase/rules-unit-testing');
+const {doc,setDoc,updateDoc,deleteDoc}=require('firebase/firestore');
+if(process.env.FIRESTORE_EMULATOR_HOST!=='127.0.0.1:8080')throw Error('Loopback emulator required');
+let env;
+before(async()=>{env=await initializeTestEnvironment({projectId:'demo-native-push-field-ownership',firestore:{host:'127.0.0.1',port:8080,rules:readFileSync(process.env.PC_RULES_FILE || require('node:path').join(__dirname,'../firestore.rules'),'utf8')}});});
+after(async()=>{await env?.cleanup();});
+beforeEach(async()=>{await env.clearFirestore();await env.withSecurityRulesDisabled(async c=>{await setDoc(doc(c.firestore(),'users/owner'),{role:'user'});await setDoc(doc(c.firestore(),'users/owner/meta/inbox'),{items:[],prefs:{all:true},nativePushDevices:{serverOwned:{token:'synthetic-token'}},nativePushEnrollmentRate:{count:1}});});});
+const owner=()=>env.authenticatedContext('owner').firestore();
+test('owner cannot create native-device or enrollment-rate fields',async()=>{for(const key of ['nativePushDevices','nativePushEnrollmentRate'])await assertFails(setDoc(doc(owner(),'users/owner/meta/new-inbox'),{[key]:{forged:true}}));});
+test('owner cannot overwrite server-owned native Push fields',async()=>{for(const key of ['nativePushDevices','nativePushEnrollmentRate'])await assertFails(updateDoc(doc(owner(),'users/owner/meta/inbox'),{[key]:{forged:true}}));});
+test('ordinary owner preference and inbox edits still work',async()=>{await assertSucceeds(updateDoc(doc(owner(),'users/owner/meta/inbox'),{prefs:{all:false},items:[]}));});
+test('reserved inbox cannot be deleted to bypass ownership',async()=>{await assertFails(deleteDoc(doc(owner(),'users/owner/meta/inbox')));});

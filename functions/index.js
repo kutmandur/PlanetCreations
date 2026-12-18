@@ -291,6 +291,23 @@ async function enforceCallableRateLimit(options) {
     }
 }
 
+// Shared Web, desktop and iOS login. No public username-to-email lookup.
+// The keyless token signer has no project roles. Keep its identity scoped to
+// username login so existing services retain their default Admin SDK instance.
+const usernameAuth = require("./usernameAuth").usernameHandlers({
+    db, auth, limit: enforceCallableRateLimit,
+    issue: uid => {
+        if (process.env.FUNCTIONS_EMULATOR === "true") return auth.createCustomToken(uid);
+        const serviceAccountId = process.env.USERNAME_TOKEN_SIGNER;
+        if (!serviceAccountId) throw new functions.https.HttpsError("unavailable", "Username sign-in unavailable.");
+        usernameSigner ||= getAuth(initializeApp({serviceAccountId}, "username-token-signer"));
+        return usernameSigner.createCustomToken(uid);
+    },
+});
+let usernameSigner;
+exports.checkUsernameAvailability = onCall(usernameAuth.checkUsernameAvailability);
+exports.signInWithUsername = onCall(usernameAuth.signInWithUsername);
+
 const expressRateLimit = (options) => async (req, res, next) => {
     try {
         await enforceRateLimit({
@@ -4104,6 +4121,7 @@ exports.sweepLiveStreams = scheduled(
 
 // Kurze Feldnamen halten die Index-Shards klein. Muss zu
 // src/firebase/searchIndexService.js (entryToCreation) passen.
+const {contributorIds: compactContributorIds} = require("./searchIndexContributors");
 const buildIndexEntry = (data) => ({
     hidden: data.moderationWithheld === true,
     t: data.title || '',
@@ -4120,6 +4138,7 @@ const buildIndexEntry = (data) => ({
     v: data.views || 0,
     ca: data.createdAt?.toMillis?.() || Date.now(),
     u: data.userId || '',
+    co: compactContributorIds(data),
     un: data.username || '',
     up: data.userProfilePictureUrl || null,
     s: data.status || 'wip',
@@ -4196,7 +4215,9 @@ exports.syncCreationToSearchIndex = documentWritten(
 
         // No-Op-Guard: finalizeBackupUpload schreibt Backup-Felder aufs Doc zurück —
         // ohne diesen Vergleich würde jeder dieser Writes einen Index-Write auslösen.
-        if (before && gameBefore === gameAfter) {
+        // An unset flag normalizes to false in buildIndexEntry. Its first
+        // server-side initialization must still add the entry to the index.
+        if (before && typeof before.moderationWithheld === 'boolean' && gameBefore === gameAfter) {
             if (JSON.stringify(buildIndexEntry(before)) === JSON.stringify(buildIndexEntry(after))) {
                 return null;
             }
