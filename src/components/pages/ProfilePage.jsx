@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query';
+import ProfileCreationSets from '../profile/ProfileCreationSets';
 import LoadMoreTrigger from '../ui/LoadMoreTrigger';
 import DiscordProfileLink from '../profile/DiscordProfileLink';
 import { getDiscordProfileUrl } from '../../utils/discordProfile';
@@ -5,8 +7,8 @@ import {useUserBlocks} from '../../contexts/BlockingContext';
 import {submitContentReport} from '../../firebase/contentReporting';
 import UserBlockButton from '../ui/UserBlockButton';
 import {previewAccountDeletion, communityDeletionWarning} from '../../firebase/accountDeletion';
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
+import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
 import { onSnapshot, collection, query, where, doc, getDoc, orderBy, limit, getDocs, startAfter, writeBatch, serverTimestamp, arrayUnion, arrayRemove } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { db } from '../../firebase/config';
@@ -101,9 +103,56 @@ const ProfileLinks = ({
     </div>
 );
 
-const ProfilePage = ({ user, userProfile, setReportModal, setModalMessage, setConfirmation, userIdOverride }) => {
+const PROFILE_SECTIONS = ['Creations', 'Sets', 'Collaborated on', 'Showcases'].map(name => ({ id: name, name }));
+
+function ProfileTabs({ tabs, active, onChange, color }) {
+    const activeButton = useRef(null);
+    const [position, setPosition] = useState(null);
+
+    useLayoutEffect(() => {
+        const button = activeButton.current;
+        if (!button) {
+            setPosition(null);
+            return;
+        }
+        const measure = () => {
+            const left = button.offsetLeft;
+            const width = button.offsetWidth;
+            setPosition(prev => prev?.left === left && prev.width === width ? prev : { left, width });
+        };
+        measure();
+        if (typeof ResizeObserver !== 'function') return;
+        const observer = new ResizeObserver(measure);
+        // A preceding label can change the active button's offset without resizing it.
+        button.parentElement.querySelectorAll('button').forEach(tab => observer.observe(tab));
+        return () => observer.disconnect();
+    }, [active, tabs]);
+
+    return (
+        <div className="relative flex items-center overflow-x-auto rounded-full bg-gray-200 p-1 shadow-inner dark:bg-gray-700">
+            {position && (
+                <div aria-hidden="true" className="pointer-events-none absolute h-full rounded-full transition-all duration-500 ease-in-out motion-reduce:transition-none"
+                    style={{ ...position, backgroundColor: color }} />
+            )}
+            {tabs.map(tab => (
+                <button key={tab.id} type="button" ref={active === tab.id ? activeButton : null}
+                    aria-pressed={active === tab.id} onClick={() => onChange(tab.id)}
+                    className={`relative z-10 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors duration-300 motion-reduce:transition-none sm:px-6 sm:text-base ${
+                        active === tab.id ? 'text-white' : 'text-gray-600 hover:text-black dark:text-gray-300 dark:hover:text-white'
+                    }`}>
+                    {tab.name}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+const ProfilePage = ({ user, userProfile, setReportModal, setModalMessage, setConfirmation, userIdOverride, onOpenCreation }) => {
     const { userId: userIdFromUrl } = useParams();
     const userId = userIdOverride || userIdFromUrl;
+    const [searchParams, setSearchParams] = useSearchParams();
+    const sharedSetId = userIdOverride ? null : searchParams.get('set');
+    const queryClient = useQueryClient();
 
     const [profile, setProfile] = useState({});
     const [creations, setCreations] = useState([]);
@@ -118,7 +167,16 @@ const ProfilePage = ({ user, userProfile, setReportModal, setModalMessage, setCo
     const [hasMoreCreations, setHasMoreCreations] = useState(true);
 
     const [selectedGame, setSelectedGame] = useState('all');
-    const [activeSection, setActiveSection] = useState('Creations');
+    const [section, setActiveSection] = useState('Creations');
+    const activeSection = sharedSetId ? 'Sets' : section;
+    const changeSection = next => {
+        if (sharedSetId) {
+            const params = new URLSearchParams(searchParams);
+            params.delete('set');
+            setSearchParams(params, { replace: true });
+        }
+        setActiveSection(next);
+    };
     const [activePanel, setActivePanel] = useState(0); // 0 = Creations/Showcases, 1 = Memberships (mobile swipe)
     const [filterState, setFilterState] = useState({ searchTerm: '', status: 'all', rank: 'all', tag: '', dlc: 'all' });
 
@@ -133,9 +191,7 @@ const ProfilePage = ({ user, userProfile, setReportModal, setModalMessage, setCo
     const [isFollowingBusy, setIsFollowingBusy] = useState(false);
     const [profileBannerFailed, setProfileBannerFailed] = useState(false);
     const [profileMobileBannerFailed, setProfileMobileBannerFailed] = useState(false);
-    const tabRefs = useRef([]);
     const contentSwipeRef = useRef(null);
-    const [gliderStyle, setGliderStyle] = useState({});
     const selectedGameColor = getGameColor(selectedGame);
     const favoriteGameColor = getGameColor(profile?.favoriteGame);
     const profileAppearance = getProfileAppearance(
@@ -191,40 +247,18 @@ const ProfilePage = ({ user, userProfile, setReportModal, setModalMessage, setCo
         setShowcases(null);
         setCollaboratedCreations(null);
         setActiveSection('Creations');
+        setLoadingInitialCreations(true);
+        setCreations([]);
+        setLastVisibleCreation(null);
         setActivePanel(0);
         setFilterState({ searchTerm: '', status: 'all', rank: 'all', tag: '', dlc: 'all' });
-
-        const fetchInitialCreations = async () => {
-            setLoadingInitialCreations(true);
-            setHasMoreCreations(true);
-            setCreations([]);
-            try {
-                const q = query(
-                    collection(db, 'creations'), where('moderationWithheld', '==', false),
-                    where('userId', '==', userId),
-                    orderBy('createdAt', 'desc'),
-                    limit(12)
-                );
-                const docSnapshots = await getDocs(q);
-                const newCreations = docSnapshots.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                if (isMounted) {
-                    setCreations(newCreations);
-                    setLastVisibleCreation(docSnapshots.docs[docSnapshots.docs.length - 1]);
-                    setHasMoreCreations(newCreations.length === 12);
-                }
-            } catch (error) {
-                console.error("Error fetching initial creations:", error);
-            }
-            if (isMounted) setLoadingInitialCreations(false);
-        };
-        fetchInitialCreations();
 
         const profileDocRef = doc(db, 'profiles', userId);
         const profileUnsubscribe = onSnapshot(profileDocRef, (docSnap) => {
             if (isMounted) {
-                if (docSnap.exists()) {
-                    setProfile(prev => ({ ...prev, ...docSnap.data() }));
-                }
+                const data = docSnap.exists() ? docSnap.data() : null;
+                setProfile(data || {});
+                queryClient.setQueryData(['profile', userId], data);
                 setLoadingProfile(false);
             }
         });
@@ -262,14 +296,37 @@ const ProfilePage = ({ user, userProfile, setReportModal, setModalMessage, setCo
             }
         });
 
-
-
         return () => {
             isMounted = false;
             profileUnsubscribe();
             membershipsUnsubscribe();
         };
-    }, [userId, user]);
+    }, [userId, user, queryClient]);
+
+    // Direct set links only need the profile and game indexes. Defer the
+    // paginated list of full documents until the Creations tab is opened.
+    useEffect(() => {
+        if (!userId || activeSection !== 'Creations' || !loadingInitialCreations) return;
+        let cancelled = false;
+        const load = async () => {
+            try {
+                const snapshot = await getDocs(query(
+                    collection(db, 'creations'), where('moderationWithheld', '==', false),
+                    where('userId', '==', userId), orderBy('createdAt', 'desc'), limit(12)
+                ));
+                if (cancelled) return;
+                setCreations(snapshot.docs.map(item => ({ id: item.id, ...item.data() })));
+                setLastVisibleCreation(snapshot.docs.at(-1) || null);
+                setHasMoreCreations(snapshot.docs.length === 12);
+            } catch (error) {
+                console.error('Error fetching initial creations:', error);
+            } finally {
+                if (!cancelled) setLoadingInitialCreations(false);
+            }
+        };
+        load();
+        return () => { cancelled = true; };
+    }, [userId, activeSection, loadingInitialCreations]);
 
     // Showcases werden erst beim Öffnen des Tabs geladen: pro Community-
     // Mitgliedschaft ein Index-Read, gefiltert auf Creations dieses Users
@@ -370,7 +427,7 @@ const ProfilePage = ({ user, userProfile, setReportModal, setModalMessage, setCo
         });
     }, [collaboratedCreations, selectedGame, filterState]);
 
-    const loading = loadingProfile || loadingInitialCreations || loadingMemberships;
+    const loading = loadingProfile || loadingMemberships;
 
     useEffect(() => {
         if (loading) return undefined;
@@ -493,19 +550,6 @@ const ProfilePage = ({ user, userProfile, setReportModal, setModalMessage, setCo
 
         return stopAnimation;
     }, [loading, userId]);
-
-    useEffect(() => {
-        setTimeout(() => {
-            const activeTabIndex = TABS_WITH_ALL.findIndex(tab => tab.id === selectedGame);
-            const activeTabRef = tabRefs.current[activeTabIndex];
-            if (activeTabRef) {
-                setGliderStyle({
-                    left: activeTabRef.offsetLeft,
-                    width: activeTabRef.offsetWidth,
-                });
-            }
-        }, 50);
-    }, [selectedGame, TABS_WITH_ALL, loading, activeSection]);
 
     const handleShare = async () => {
         const shareData = {
@@ -875,51 +919,13 @@ const ProfilePage = ({ user, userProfile, setReportModal, setModalMessage, setCo
 
             <div style={{ '--theme-color': themeHex }}>
                 <div className="my-6 flex justify-center">
-                    <div className="relative flex items-center overflow-x-auto rounded-full bg-gray-200 p-1 shadow-inner dark:bg-gray-700">
-                        {['Creations', 'Collaborated on', 'Showcases'].map((section) => (
-                            <button
-                                key={section}
-                                onClick={() => setActiveSection(section)}
-                                className={`relative z-10 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors duration-300 sm:px-6 sm:text-base ${
-                                    activeSection === section
-                                        ? 'game-bg text-white'
-                                        : 'text-gray-600 hover:text-black dark:text-gray-300 dark:hover:text-white'
-                                }`}
-                            >
-                                {section}
-                            </button>
-                        ))}
-                    </div>
+                    <ProfileTabs tabs={PROFILE_SECTIONS} active={activeSection} onChange={changeSection} color={themeHex} />
                 </div>
 
                 {(activeSection === 'Creations' || activeSection === 'Collaborated on') && (
                     <>
                         <div className="mb-6 flex justify-center">
-                            <div className="relative flex items-center overflow-x-auto rounded-full bg-gray-200 p-1 shadow-inner dark:bg-gray-700">
-                                <div
-                                    className="absolute h-full rounded-full transition-all duration-500 ease-in-out"
-                                    style={{
-                                        ...gliderStyle,
-                                        backgroundColor: selectedGameColor.hex,
-                                    }}
-                                />
-                                {TABS_WITH_ALL.map((tab, index) => (
-                                    <button
-                                        key={tab.id}
-                                        ref={(element) => {
-                                            tabRefs.current[index] = element;
-                                        }}
-                                        onClick={() => setSelectedGame(tab.id)}
-                                        className={`relative z-10 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors duration-300 sm:px-6 sm:text-base ${
-                                            selectedGame === tab.id
-                                                ? 'text-white'
-                                                : 'text-gray-600 hover:text-black dark:text-gray-300 dark:hover:text-white'
-                                        }`}
-                                    >
-                                        {tab.name}
-                                    </button>
-                                ))}
-                            </div>
+                            <ProfileTabs tabs={TABS_WITH_ALL} active={selectedGame} onChange={setSelectedGame} color={selectedGameColor.hex} />
                         </div>
 
                         <div className="mx-auto w-full max-w-2xl">
@@ -963,7 +969,7 @@ const ProfilePage = ({ user, userProfile, setReportModal, setModalMessage, setCo
                                 ? `Showcases featuring ${profile?.username || 'this user'}`
                                 : activeSection === 'Collaborated on'
                                     ? `Collaborations featuring ${profile?.username || 'this user'}`
-                                    : `Creations by ${profile?.username || 'this user'}`
+                                    : `${activeSection} by ${profile?.username || 'this user'}`
                             : 'Community Memberships'}
                     </h3>
                     {activePanel === 0 && (
@@ -984,11 +990,23 @@ const ProfilePage = ({ user, userProfile, setReportModal, setModalMessage, setCo
                     className="profile-content-swipe -mx-4 flex snap-x snap-mandatory items-start overflow-x-auto lg:mx-0 lg:grid lg:snap-none lg:grid-cols-[minmax(0,3fr)_minmax(16rem,1fr)] lg:gap-8 lg:overflow-visible"
                 >
                     <div className="w-full min-w-full flex-none snap-start px-4 lg:min-w-0 lg:flex-auto lg:px-0">
+                        {activeSection === 'Sets' && (
+                            <ProfileCreationSets
+                                key={userId}
+                                ownerId={userId}
+                                isOwner={user?.uid === userId}
+                                sets={profile.creationSets}
+                                sharedSetId={sharedSetId}
+                                onDismissShare={() => changeSection('Sets')}
+                                onOpenCreation={onOpenCreation}
+                            />
+                        )}
                         {activeSection === 'Creations' && (
                             <>
                                 <h3 className="mb-4 hidden text-center text-2xl font-bold text-gray-800 dark:text-gray-100 lg:block">
                                     Creations by {profile?.username || 'this user'}
                                 </h3>
+                                {loadingInitialCreations && <Spinner gameId={selectedGame} />}
                                 {visibleCreations.length > 0 ? (
                                     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                                         {visibleCreations.map((creation) => (

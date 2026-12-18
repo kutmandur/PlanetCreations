@@ -3,7 +3,7 @@ export const TEXT_LIMITS = Object.freeze({
     username: 30, bio: 500, creationTitle: 200, creationDescription: 5000,
     communityName: 100, communityDescription: 2000, rankName: 50,
     eventAnswer: 2000, backupNote: 1000, streamUrl: 300,
-    showcaseName: 80, showcaseVideoUrl: 2000, policyTerm: 100,
+    creationSetName: 80, showcaseName: 80, showcaseVideoUrl: 2000, policyTerm: 100,
     collaborationTodo: 300, collaborationComment: 1000, checkoutNote: 100,
     reviewReason: 1000, reportReason: 2000, imageUrl: 2048,
     parkMetadata: 500, parkArea: 60, parkRide: 100, communityPassword: 128,

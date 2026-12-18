@@ -18,13 +18,15 @@ const CreationCard = memo(({
     isLink = true,
     onTagClick,
     accentBorderColor = null,
+    indexOnly = false,
 }) => {
     const queryClient = useQueryClient();
     const {isBlocked} = useUserBlocks();
     const navigate = useNavigate();
-    const { imgSrc, onMouseEnter: startHover, onMouseLeave: stopHover } = useHoverSlideshow(creation);
+    const { imgSrc, onMouseEnter: startHover, onMouseLeave: stopHover } = useHoverSlideshow(creation, { indexOnly });
 
     const handlePrefetch = useCallback(() => {
+        if (indexOnly) return;
         // Prefetch der Creation-Daten via React Query
         queryClient.prefetchQuery({
             queryKey: ['creation', creation.id],
@@ -44,13 +46,14 @@ const CreationCard = memo(({
 
         // Preload der CreationDetail Komponente
         preloadComponent('CreationDetail');
-    }, [queryClient, creation.id, creation.userId]);
+    }, [queryClient, creation.id, creation.userId, indexOnly]);
 
     const handleMouseEnter = useCallback(() => {
+        if (indexOnly) return;
         startHover();
         handlePrefetch();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [handlePrefetch]);
+    }, [handlePrefetch, indexOnly]);
 
     const handleProfileClick = useCallback((e) => {
         // preventDefault, damit der umgebende <Link> zur Creation nicht
@@ -100,6 +103,7 @@ const CreationCard = memo(({
                 )}
                 <img
                     src={imgSrc}
+                    loading={indexOnly ? 'lazy' : undefined}
                     alt={creation.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     onError={(e) => { e.target.onerror = null; e.target.src='https://placehold.co/400x225/333333/ffffff?text=Image+Missing'; }}
@@ -111,7 +115,7 @@ const CreationCard = memo(({
 
                 <div className="absolute bottom-2 left-2 bg-black/60 text-white px-2 py-1 rounded-md text-xs font-semibold">
                     <div onClick={handleProfileClick} className="hover:underline flex items-center">
-                        <ProfileImage src={creation.userProfilePictureUrl} alt={creation.username} className="w-6 h-6 rounded-full mr-2 border-2 border-white object-cover" />
+                        <ProfileImage loading={indexOnly ? 'lazy' : undefined} src={creation.userProfilePictureUrl} alt={creation.username} className="w-6 h-6 rounded-full mr-2 border-2 border-white object-cover" />
                         <span>
                             {creation.username}
                         </span>

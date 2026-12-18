@@ -9,6 +9,7 @@ const {initializeApp, deleteApp} = require('firebase-admin/app');
 const {getFirestore, Timestamp} = require('firebase-admin/firestore');
 const {setEventVote, voteShard} = require('./eventVoting');
 const {setCreationReaction} = require('./creationReactions');
+const {saveCreationSet, pruneCreationSets} = require('./creationSets');
 const {recordCreationView, publishViewTotals} = require('./creationViews');
 const {migrateEventVotes, removeBallot} = require('./securityMigration');
 const {enqueueDelivery, enqueueCreationDeliveries} = require('./discordDelivery');
@@ -38,6 +39,24 @@ beforeEach(async () => {
     ]);
 });
 after(async () => { await env.cleanup(); await deleteApp(app); });
+test('only the owner can group creations and concurrent edits cannot replace a newer set', async () => {
+    const create = {action: 'create', name: 'Theme parks', creationIds: ['other', 'park'], coverCreationId: 'park'};
+    await assert.rejects(saveCreationSet(db, 'member', {...create, userId: 'owner'}), {code: 'permission-denied'});
+    const {creationSets: [set]} = await saveCreationSet(db, 'owner', create);
+    assert.equal(set.coverCreationId, 'park');
+    assert.deepEqual(set.members, create.creationIds.map(id => ({id, game: creation.game})));
+    const edit = {...create, action: 'update', setId: set.id, revision: set.revision};
+    const attempts = await Promise.allSettled(['Spring', 'Summer'].map(name =>
+        saveCreationSet(db, 'owner', {...edit, name})));
+    assert.equal(attempts.filter(result => result.status === 'fulfilled').length, 1);
+    assert.equal(attempts.find(result => result.status === 'rejected').reason.code, 'aborted');
+    await db.doc('creations/park').delete();
+    await pruneCreationSets(db, 'owner', 'park');
+    const [updated] = (await getDoc(doc(client('member'), 'profiles/owner'))).data().creationSets;
+    assert.deepEqual(updated.members, [{id: 'other', game: creation.game}]);
+    assert.equal(updated.revision, 3);
+    assert.equal(updated.coverCreationId, undefined);
+});
 test('creation payloads preserve editing while all client roles cannot forge counters', async () => {
     await assertSucceeds(setDoc(doc(client('owner'), 'creations/new'), creation));
     await assertSucceeds(updateDoc(doc(client('owner'), 'creations/new'), {title: 'Renamed park'}));

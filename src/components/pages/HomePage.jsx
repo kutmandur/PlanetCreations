@@ -9,7 +9,7 @@ import { db } from '../../firebase/config';
 import { doc, collection, query, where, onSnapshot, getDoc, getDocs, limit, orderBy, startAfter } from 'firebase/firestore';
 import { getGameColor, ICONS } from '../../utils/helpers';
 import { cacheCreations, getCachedHomePageList, cacheHomePageList } from '../../utils/creationCache';
-import { fetchSearchIndex } from '../../firebase/searchIndexService';
+import { searchIndexQuery } from '../../firebase/searchIndexService';
 import { searchUsers as searchUsersFromIndex } from '../../firebase/userIndexService';
 import { FEED_LOAD_SEED, DEFAULT_WEIGHTS } from '../../utils/feedRanking';
 import { getInterestMap, getLocalFeedWeights, recordTagClick, recordSearch } from '../../utils/interestTracker';
@@ -85,10 +85,7 @@ const HomePage = ({ user, userProfile, activeTab, setActiveTab, homeState, setHo
     // Alle Shards des aktiven Spiels, 15 Minuten gecacht; werden für den
     // Recommended-Feed zu einem gemeinsamen Pool vereinigt.
     const { data: indexCreations, isLoading: indexLoading } = useQuery({
-        queryKey: ['searchIndex', activeTab],
-        queryFn: () => fetchSearchIndex(activeTab),
-        staleTime: 15 * 60 * 1000,
-        gcTime: 30 * 60 * 1000,
+        ...searchIndexQuery(activeTab),
         enabled: shouldUseIndexSearch,
     });
 

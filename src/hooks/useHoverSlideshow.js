@@ -9,11 +9,11 @@ import { getYoutubeThumbnailUrl } from '../utils/helpers';
 // Detail-Prefetch der Karte → keine doppelten Reads). Die Slideshow startet
 // effektbasiert, sobald mehrere Bilder verfügbar sind — auch wenn sie erst
 // während des Hovers eintreffen.
-export default function useHoverSlideshow(creation) {
+export default function useHoverSlideshow(creation, { indexOnly = false } = {}) {
     const [isHovering, setIsHovering] = useState(false);
     const [hoverIndex, setHoverIndex] = useState(0);
 
-    const needsFullDoc = !!creation.__fromIndex;
+    const needsFullDoc = !indexOnly && !!creation.__fromIndex;
     const { data: fullCreation } = useQuery({
         queryKey: ['creation', creation.id],
         queryFn: () => fetchCreationById(creation.id),

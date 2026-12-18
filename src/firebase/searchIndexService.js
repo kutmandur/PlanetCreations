@@ -5,6 +5,16 @@ import { cacheFrontierDlcCatalog } from '../utils/frontierDlcCatalogCache';
 // Spiel, gepflegt vom Cloud-Function-Trigger syncCreationToSearchIndex.
 // Die kurzen Feldnamen müssen zu buildIndexEntry in functions/index.js passen.
 
+// Keep the full game index in one cache entry shared by the homepage and sets.
+export function searchIndexQuery(game) {
+    return {
+        queryKey: ['searchIndex', game],
+        queryFn: () => fetchSearchIndex(game),
+        staleTime: 15 * 60 * 1000,
+        gcTime: 30 * 60 * 1000,
+    };
+}
+
 /**
  * Wandelt einen kompakten Index-Eintrag in ein CreationCard-kompatibles Objekt um.
  * Achtung: description ist im Index auf 200 Zeichen gekürzt — diese Objekte

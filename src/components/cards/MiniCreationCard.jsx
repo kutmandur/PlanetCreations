@@ -14,13 +14,14 @@ const MiniCreationCard = ({ creation }) => {
 
     if (creation.moderationWithheld || isBlocked(creation.userId)) return null;
     return (
-        <PreloadLink to={`/creation/${creation.id}`}>
+        <PreloadLink to={`/creation/${creation.id}`} state={{ indexGame: creation.game }} className="block h-full">
             <article 
                 className="pc-theme-card bg-white rounded-lg shadow-md overflow-hidden transform hover:-translate-y-1 transition-transform duration-300 cursor-pointer flex flex-col relative group h-full"
             >
                 <div className="relative">
                     <div className="overflow-hidden h-28">
                         <img 
+                            loading="lazy"
                             src={initialThumbnail} 
                             alt={creation.title} 
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" 

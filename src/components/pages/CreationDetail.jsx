@@ -7,13 +7,14 @@ import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { useNavigate, Link, useLocation, useParams } from 'react-router-dom';
 import { onSnapshot, doc, getDoc, setDoc, collection, writeBatch, serverTimestamp, deleteDoc, query, where, documentId, getDocs, increment, arrayUnion, arrayRemove, updateDoc } from 'firebase/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { db } from '../../firebase/config';
 import { getGameColor, ICONS, getYoutubeThumbnailUrl, getYoutubeEmbed } from '../../utils/helpers';
 import Spinner from '../ui/Spinner';
 import Icon from '../ui/Icon';
 import ProfileImage from '../ui/ProfileImage';
 import CommunityInfoCard from '../cards/CommunityInfoCard';
+import CreationSetRows from '../creation/CreationSetRows';
 import CreationSharingQrCode from '../ui/CreationSharingQrCode';
 import lazyWithReload from '../../utils/lazyWithReload';
 const GoLiveModal = lazyWithReload(() => import('../modals/GoLiveModal'));
@@ -88,7 +89,13 @@ const CreationDetail = ({ user, userProfile, setModalMessage, setConfirmation, s
     }, [userProfile?.clients]);
 
     // Profile cache is consulted after the server confirms creation visibility.
-    const [creatorProfile, setCreatorProfile] = useState(null);
+    const creatorId = creation?.userId;
+    const { data: creatorProfile } = useQuery({
+        queryKey: ['profile', creatorId],
+        enabled: Boolean(creatorId) && !isBlocked(creatorId),
+        queryFn: async () => (await getDoc(doc(db, 'profiles', creatorId))).data() || null,
+        staleTime: 5 * 60 * 1000,
+    });
 
     // Sekundäre Daten (laden im Hintergrund)
     const [communityDetails, setCommunityDetails] = useState([]);
@@ -157,27 +164,7 @@ const CreationDetail = ({ user, userProfile, setModalMessage, setConfirmation, s
                 // Parallele Datenabfragen starten
                 const fetchPromises = [];
 
-                // 1. Creator Profil - zuerst aus Cache prüfen
-                if (creationData.userId) {
-                    const cachedProfile = queryClient.getQueryData(['profile', creationData.userId]);
-                    if (cachedProfile) {
-                        setCreatorProfile(cachedProfile);
-                    } else {
-                        fetchPromises.push(
-                            getDoc(doc(db, 'profiles', creationData.userId))
-                                .then(snap => {
-                                    if (isMounted && snap.exists()) {
-                                        const profileData = snap.data();
-                                        setCreatorProfile(profileData);
-                                        // Im Cache speichern für zukünftige Nutzung
-                                        queryClient.setQueryData(['profile', creationData.userId], profileData);
-                                    }
-                                })
-                        );
-                    }
-                }
-
-                // 2. Event Details
+                // Event Details
                 if (creationData.eventIds && creationData.eventIds.length > 0) {
                     fetchPromises.push(
                         getDoc(doc(db, 'events', creationData.eventIds[0]))
@@ -191,7 +178,7 @@ const CreationDetail = ({ user, userProfile, setModalMessage, setConfirmation, s
                     setEventDetails(null);
                 }
 
-                // 3. Community Details (komplexer, aber auch parallel)
+                // Community Details (komplexer, aber auch parallel)
                 if (creationData.communityIds && creationData.communityIds.length > 0) {
                     setLoadingCommunities(true);
                     fetchPromises.push(
@@ -602,7 +589,7 @@ const CreationDetail = ({ user, userProfile, setModalMessage, setConfirmation, s
             )}
 
             <div className="flex flex-col lg:flex-row gap-8">
-                <div className="w-full lg:w-2/3">
+                <div className="w-full min-w-0 lg:w-2/3">
                     <div className="bg-white dark:bg-gray-800 rounded-lg shadow-lg overflow-hidden">
                         <div className="bg-black flex justify-center items-center aspect-video relative group">
                             {activeMedia?.type === 'live' && getLiveEmbedUrl(activeMedia) ? (
@@ -637,6 +624,9 @@ const CreationDetail = ({ user, userProfile, setModalMessage, setConfirmation, s
                         <h3 className="text-2xl font-bold mb-4 text-center">Description</h3>
                         <p className="text-gray-800 dark:text-gray-200 whitespace-pre-wrap text-center">{creation.description}</p>
                     </div>
+                    {creatorProfile?.creationSets?.length > 0 && (
+                        <CreationSetRows key={id} ownerId={creatorId} currentId={id} sets={creatorProfile.creationSets} />
+                    )}
                     <VerifiedParkStats
                         metadata={creation.verifiedGameMetadata?.metadata}
                         presentation={creation.parkRidePresentation}

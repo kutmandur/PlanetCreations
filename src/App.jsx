@@ -844,7 +844,7 @@ const AppContent = () => {
             case 'detail':
                 return <CreationDetail creationIdOverride={popoverView.id} user={user} userProfile={userProfile} setModalMessage={setModalMessage} setConfirmation={setConfirmation} setExternalLink={setExternalLink} setReportModal={setReportModal} />;
             case 'profile':
-                return <ProfilePage userIdOverride={popoverView.userId} user={user} userProfile={userProfile} setReportModal={setReportModal} setModalMessage={setModalMessage} setConfirmation={setConfirmation} />;
+                return <ProfilePage userIdOverride={popoverView.userId} onOpenCreation={() => setPopoverView(null)} user={user} userProfile={userProfile} setReportModal={setReportModal} setModalMessage={setModalMessage} setConfirmation={setConfirmation} />;
             default:
                 return null;
         }

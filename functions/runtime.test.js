@@ -8,7 +8,7 @@ const exportedFunctions = require("./index");
 test("exports every function as a second-generation endpoint", () => {
   const endpoints = Object.entries(exportedFunctions);
 
-  for (const required of ['voteOnCreation', 'setEventVote', 'recordCreationView', 'queueDiscordLink', 'queueDiscordCreation', 'cleanupAccountBallots']) assert.ok(exportedFunctions[required], required);
+  for (const required of ['saveCreationSet', 'voteOnCreation', 'setEventVote', 'recordCreationView', 'queueDiscordLink', 'queueDiscordCreation', 'cleanupAccountBallots']) assert.ok(exportedFunctions[required], required);
   for (const [name, fn] of endpoints) {
     assert.equal(
       fn.__endpoint?.platform,
@@ -16,6 +16,13 @@ test("exports every function as a second-generation endpoint", () => {
       `${name} must remain a second-generation function`,
     );
   }
+});
+
+test("requires login before changing creation sets", async () => {
+  await assert.rejects(
+    exportedFunctions.saveCreationSet.run({data: {action: "create", name: "Parks", creationIds: []}}),
+    {code: "unauthenticated"},
+  );
 });
 
 test("requires login before serving public creation ride-analysis chunks", async () => {

@@ -191,6 +191,33 @@ after(async () => {
   await testEnvironment.cleanup();
 });
 
+test("only the server can change creation sets, while regular profile edits and follows still work", async () => {
+  const path = `profiles/${OWNER_ID}`;
+  const owner = doc(authenticatedFirestore(OWNER_ID), path);
+  const admin = doc(authenticatedFirestore(ADMIN_ID, {role: "admin"}), path);
+  const member = doc(authenticatedFirestore(MEMBER_ID), path);
+  const profile = {username: "Owner", followers: []};
+  const creationSets = [{
+    id: "parks", name: "Parks", revision: 1,
+    members: [{id: PUBLISHED_CREATION_ID, game: "planet-coaster-2"}],
+  }];
+  await assertFails(setDoc(owner, {...profile, creationSets}));
+  await assertSucceeds(setDoc(owner, profile));
+  await assertFails(updateDoc(owner, {creationSets}));
+  await assertFails(updateDoc(admin, {creationSets}));
+  await testEnvironment.withSecurityRulesDisabled(async context => {
+    await updateDoc(doc(context.firestore(), path), {creationSets});
+  });
+  await assertFails(setDoc(owner, profile));
+  await assertFails(updateDoc(owner, {creationSets: []}));
+  await assertFails(updateDoc(admin, {creationSets: []}));
+  await assertFails(updateDoc(member, {followers: [MEMBER_ID], creationSets: []}));
+  await assertSucceeds(updateDoc(owner, {bio: "Park builder"}));
+  await assertSucceeds(updateDoc(member, {followers: [MEMBER_ID]}));
+  const publicProfile = await getDoc(doc(testEnvironment.unauthenticatedContext().firestore(), path));
+  assert.deepEqual(publicProfile.data().creationSets, creationSets);
+});
+
 test("ordinary creators can use new tags without writing the moderator tag catalog", async () => {
   const ownerDb = authenticatedFirestore(OWNER_ID);
   const tagRef = doc(ownerDb, "tags/new-savegame-tag");

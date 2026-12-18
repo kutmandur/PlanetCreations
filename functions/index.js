@@ -28,6 +28,7 @@ const zlib = require("zlib");
 const {enqueueDelivery, enqueueCreationDeliveries, linkState, digest} = require("./discordDelivery");
 const {countReport} = require("./reportCounts");
 const {setCreationReaction} = require("./creationReactions");
+const {saveCreationSet, pruneCreationSets} = require("./creationSets");
 const {recordCreationView, publishViewTotals} = require("./creationViews");
 const {removeBallot} = require("./securityMigration");
 const {setEventVote} = require("./eventVoting");
@@ -1740,6 +1741,10 @@ function rethrowCallableError(error) {
     const codes = ['invalid-argument', 'not-found', 'permission-denied', 'unauthenticated', 'failed-precondition', 'aborted', 'resource-exhausted'];
     throw new functions.https.HttpsError(codes.includes(error.code) ? error.code : 'internal', codes.includes(error.code) ? error.message : 'The operation could not be completed. Please try again.');
 }
+exports.saveCreationSet = onCall(async (data, context) => {
+    const uid = requireAuthenticated(context);
+    try { return await saveCreationSet(db, uid, data); } catch (error) { rethrowCallableError(error); }
+});
 exports.voteOnCreation = onCall(async (data, context) => {
     const uid = requireAuthenticated(context);
     try { return await setCreationReaction(db, uid, data); } catch (error) { rethrowCallableError(error); }
@@ -2263,6 +2268,7 @@ exports.onCreationDelete = documentDeleted(
         const eventIds = Array.isArray(deletedData.eventIds) ?
             deletedData.eventIds : [];
         if (deletedData.userId) {
+            await pruneCreationSets(db, deletedData.userId, creationId);
             await Promise.all(eventIds.map(async (eventId) => {
                 const claimRef = db.doc(
                     `events/${eventId}/submissionClaims/${deletedData.userId}`,

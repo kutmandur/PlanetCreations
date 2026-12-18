@@ -39,13 +39,15 @@ const sanitizeFilename = (name) =>
 
 // Fallback für Kontexte ohne nutzbare Clipboard-API (kein HTTPS oder, wie im
 // Electron-Client, verweigerte Berechtigung). Funktioniert innerhalb eines Klicks.
-const copyWithTextarea = (text) => {
+const copyWithTextarea = (text, container) => {
     const ta = document.createElement('textarea');
     ta.value = text;
     ta.setAttribute('readonly', '');
     ta.style.position = 'fixed';
     ta.style.opacity = '0';
-    document.body.appendChild(ta);
+    // A modal dialog makes the rest of the document inert, including a body-level textarea.
+    const focused = document.activeElement;
+    (container || document.body).appendChild(ta);
     ta.select();
     try {
         return document.execCommand('copy');
@@ -53,8 +55,37 @@ const copyWithTextarea = (text) => {
         return false;
     } finally {
         ta.remove();
+        focused?.focus?.({ preventScroll: true });
     }
 };
+
+export async function copyShareLink(url, dialog) {
+    try {
+        if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(url);
+            return true;
+        }
+    } catch {
+        // Older desktop clients can deny writeText even during a click.
+    }
+    return copyWithTextarea(url, dialog);
+}
+
+const qrFilename = name => `${sanitizeFilename(name)}-planetcreations-qr.png`;
+
+export function downloadQrPng(blob, name, container = document.body) {
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objectUrl;
+    a.download = qrFilename(name);
+    container.appendChild(a);
+    try {
+        a.click();
+    } finally {
+        a.remove();
+        URL.revokeObjectURL(objectUrl);
+    }
+}
 
 const wrapLines = (ctx, text, maxWidth, fontSize) => {
     ctx.font = `700 ${fontSize}px ${FONT_STACK}`;
@@ -187,10 +218,10 @@ const SharingQrCode = ({
         if (!canvas || status !== 'ready') return;
         canvas.toBlob(async (blob) => {
             if (!blob) { setStatus('error'); return; }
-            const filename = `${sanitizeFilename(fileLabel || name)}-planetcreations-qr.png`;
             // Mobile only: native share sheet. Desktop always falls through to download.
             if (isMobileDevice()) {
                 try {
+                    const filename = qrFilename(fileLabel || name);
                     const file = new File([blob], filename, { type: 'image/png' });
                     if (navigator.canShare && navigator.canShare({ files: [file] })) {
                         await navigator.share({ files: [file], title: name || 'PlanetCreations' });
@@ -200,29 +231,14 @@ const SharingQrCode = ({
                     if (e && e.name === 'AbortError') return;
                 }
             }
-            const objectUrl = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = objectUrl;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(objectUrl);
+            downloadQrPng(blob, fileLabel || name);
         }, 'image/png');
     };
 
-    const handleCopyLink = async () => {
+    const handleCopyLink = async (event) => {
+        const dialog = event.currentTarget.closest('dialog');
         if (!url) return;
-        let success = false;
-        try {
-            if (navigator.clipboard?.writeText) {
-                await navigator.clipboard.writeText(url);
-                success = true;
-            }
-        } catch (e) {
-            // Desktop-Clients bis 1.0.44 verweigern die Clipboard-Berechtigung → Fallback unten.
-        }
-        if (!success) success = copyWithTextarea(url);
+        const success = await copyShareLink(url, dialog);
         if (!success) {
             console.error('Copy link failed.');
             window.prompt('Copy this link:', url);

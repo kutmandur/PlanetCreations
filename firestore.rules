@@ -666,10 +666,13 @@ service cloud.firestore {
       // sonst könnte man sich selbst zu admin/moderator machen (ProtectedRoute vertraut
       // profile.role fürs UI-Gating).
       allow create: if accountCanWrite() && (isOwner(userId) && isValidProfileData(request.resource.data) &&
+          !('creationSets' in request.resource.data) &&
           request.resource.data.get('followers', []) == [] &&
           (!('role' in request.resource.data.keys()) || request.resource.data.role == 'user'));
       allow update: if
-          accountCanWrite() && (((isOwner(userId) || isAdmin()) && isValidProfileData(request.resource.data) &&
+          // Only saveCreationSet and server-side deletion cleanup can change set membership.
+          accountCanWrite() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['creationSets']) &&
+          (((isOwner(userId) || isAdmin()) && isValidProfileData(request.resource.data) &&
            request.resource.data.get('followers', []) == resource.data.get('followers', []) &&
            (isAdmin() || request.resource.data.get('role', 'user') == resource.data.get('role', 'user')))
           ||

@@ -203,6 +203,8 @@ const EditProfilePage = ({ user, setModalMessage, blacklist }) => {
                         ? storedProfile.profileColor
                         : '',
                 };
+                // Set membership is managed by saveCreationSet and can change while this form is open.
+                delete nextProfile.creationSets;
                 const nextSelectedGame = getGame(nextProfile.favoriteGame)
                     ? nextProfile.favoriteGame
                     : getDefaultGameId();

@@ -17,6 +17,9 @@ const PUBLIC_ORIGIN = 'https://www.planetcreations.net';
 export const buildCreationShareUrl = (creationId) =>
     `${PUBLIC_ORIGIN}/share/creation/${encodeURIComponent(creationId)}`;
 
+export const buildSetShareUrl = (ownerId, setId) =>
+    `${PUBLIC_ORIGIN}/profile/${encodeURIComponent(ownerId)}?set=${encodeURIComponent(setId)}`;
+
 // Gespeicherter Eintrag: { creationId, title, url, source: 'manual'|'goLive'|'remote'|'showcase', enabledAt }
 // Showcase-Einträge ergänzen kind/communityId/creationIds/activeCreationId. Die
 // drei Basisfelder bleiben absichtlich erhalten, damit das kompakte QR-Widget
